@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Analysis Report</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+        <a class="navbar-brand" href="/">Data Quality Scorecard</a>
+        <div class="navbar-nav ml-auto">
+            <a class="nav-link" href="/llm_status">LLM Status</a>
+            <a class="nav-link" href="/rules">Rules</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <h1 class="mt-5">Analysis Report for {{ filename }}</h1>
+        <div class="card mt-3">
+            <div class="card-header">
+                Overall Score: {{ results.overall_score }}
+            </div>
+            <div class="card-body">
+                <h5 class="card-title">Summary</h5>
+                <p class="card-text">
+                    Critical Issues: {{ results.summary.critical_count }}<br>
+                    Relevant Issues: {{ results.summary.relevant_count }}<br>
+                    Non-Essential Issues: {{ results.summary.nonessential_count }}
+                </p>
+                <div class="btn-group" role="group">
+                    <a href="{{ url_for('download_file', output_dir=results.output_dir, filename=results.xml_file) }}" 
+                       class="btn btn-primary">Download XML Report</a>
+                    <a href="{{ url_for('download_file', output_dir=results.output_dir, filename='summary.txt') }}" 
+                       class="btn btn-success">Download Summary</a>
+                    <a href="{{ url_for('download_file', output_dir=results.output_dir, filename='scoring.txt') }}" 
+                       class="btn btn-info">Download Scoring Details</a>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5>Next Steps</h5>
+            </div>
+            <div class="card-body">
+                <p>To improve your data quality iteratively:</p>
+                <ol>
+                    <li>Download the XML report above</li>
+                    <li>Edit the XML file to add custom validation rules (see <a href="/rules" target="_blank">rules documentation</a>)</li>
+                    <li>Re-upload your data file along with the modified XML file</li>
+                    <li>Compare the new scores with previous analysis</li>
+                </ol>
+            </div>
+        </div>
+        
+        <div class="mt-4">
+            <a href="/" class="btn btn-success">Analyze Another File</a>
+        </div>
+    </div>
+
+    <div class="llm-indicator {{ llm_provider }}">
+        LLM Provider: <strong>{{ llm_provider.upper() }}</strong>
+        <form action="/switch_llm" method="post" style="display: inline;">
+            <button type="submit" class="btn btn-sm btn-light ml-2">Switch</button>
+        {% if llm_provider == 'ollama' %}
+        <span class="model-name">({{ ollama_model }})</span>
+        {% endif %}
+        </form>
+    </div>
+</body>
+</html>

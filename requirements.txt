@@ -1,0 +1,8 @@
+flask
+pandas
+lxml
+pyyaml
+requests
+python-dotenv
+openai
+openpyxl

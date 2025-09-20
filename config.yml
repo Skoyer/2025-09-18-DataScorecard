@@ -1,0 +1,9 @@
+llm_config:
+  provider: "openai"       # options: openai, ollama
+  model: "gpt-4o-mini"     # OpenAI model (if provider=openai)
+  api_key: ""              # Set via OPENAI_API_KEY environment variable
+  base_url: ""             # optional (e.g. Azure OpenAI)
+  # FastAPI server settings (for Ollama proxy)
+  ollama_host: "127.0.0.1"
+  ollama_port: 8000        # Your FastAPI server port
+  ollama_model: "llama3.1:8b"   # Default model to use

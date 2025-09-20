@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>LLM Status</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <a class="navbar-brand" href="/">Data Quality Scorecard</a>
+        <div class="navbar-nav ml-auto">
+            <a class="nav-link" href="/llm_status">LLM Status</a>
+            <a class="nav-link" href="/rules">Rules</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <h1 class="mt-5">LLM Connection Status</h1>
+        
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5>Current Provider: {{ provider.upper() }}</h5>
+            </div>
+            <div class="card-body">
+                <p><strong>Connection Status:</strong> 
+                    <span class="badge badge-{{ 'success' if connection_status == 'Connected' else 'danger' }}">
+                        {{ connection_status }}
+                    </span>
+                </p>
+                
+                {% if error_message %}
+                <div class="alert alert-danger">
+                    <strong>Error:</strong> {{ error_message }}
+                </div>
+                {% endif %}
+                
+                {% if config_info %}
+                <div class="mt-3">
+                    <h6>Configuration Details:</h6>
+                    <div class="card">
+                        <div class="card-body">
+                            <small>
+                                <strong>Provider:</strong> {{ config_info.get('provider', 'Not set') }}<br>
+                                {% if provider == 'ollama' %}
+                                <strong>Ollama Host:</strong> {{ config_info.get('ollama_host', 'Not set') }}<br>
+                                <strong>Ollama Port:</strong> {{ config_info.get('ollama_port', 'Not set') }}<br>
+                                <strong>Ollama Model:</strong> {{ config_info.get('ollama_model', 'Not set') }}<br>
+                                {% else %}
+                                <strong>OpenAI Model:</strong> {{ config_info.get('model', 'Not set') }}<br>
+                                <strong>API Key Set:</strong> {{ 'Yes' if config_info.get('api_key') else 'No' }}<br>
+                                {% endif %}
+                            </small>
+                        </div>
+                    </div>
+                </div>
+                {% endif %}
+                
+                {% if provider == 'ollama' and available_models %}
+                <div class="mt-4">
+                    <h6>Available Ollama Models:</h6>
+                    <p><strong>Current Active Model:</strong> <span class="badge badge-info">{{ current_ollama_model }}</span></p>
+                    <ul class="list-group">
+                        {% for model in available_models %}
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            {{ model }}
+                            {% if model != current_ollama_model %}
+                            <form action="/switch_ollama_model" method="post" style="display: inline;">
+                                <input type="hidden" name="model_name" value="{{ model }}">
+                                <button type="submit" class="btn btn-sm btn-primary">Set Active</button>
+                            </form>
+                            {% else %}
+                            <span class="badge badge-success">Active</span>
+                            {% endif %}
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% endif %}
+                
+                <div class="mt-4">
+                    <h6>Switch LLM Provider:</h6>
+                    <form action="/switch_llm" method="post" style="display: inline;">
+                        <button type="submit" class="btn btn-primary">
+                            Switch to {{ 'OpenAI' if provider == 'ollama' else 'Ollama (FastAPI)' }}
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+        
+        <div class="mt-4">
+            <a href="/" class="btn btn-secondary">Back to Upload</a>
+        </div>
+    </div>
+
+    <div class="llm-indicator {{ llm_provider }}">
+        LLM Provider: <strong>{{ llm_provider.upper() }}</strong>
+        {% if llm_provider == 'ollama' %}
+        <span class="model-name">({{ ollama_model }})</span>
+        {% endif %}
+        <form action="/switch_llm" method="post" style="display: inline;">
+            <button type="submit" class="btn btn-sm btn-light ml-2">Switch</button>
+        </form>
+    </div>
+</body>
+</html>

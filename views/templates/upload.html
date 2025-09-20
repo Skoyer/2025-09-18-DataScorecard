@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Data Quality Scorecard</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <a class="navbar-brand" href="/">Data Quality Scorecard</a>
+        <div class="navbar-nav ml-auto">
+            <a class="nav-link" href="/llm_status">LLM Status</a>
+            <a class="nav-link" href="/rules">Rules</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <h1 class="mt-5">Data Quality Scorecard</h1>
+        <p class="lead">Upload your data file and optionally a previous analysis XML file for iterative improvement.</p>
+        
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                <div class="alert alert-info">
+                    {% for message in messages %}
+                        <p>{{ message }}</p>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+        
+        <div class="card mt-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5>Upload Files</h5>
+                <div class="llm-indicator {{ llm_provider }}">
+                    LLM Provider: <strong>{{ llm_provider.upper() }}</strong>
+                    {% if llm_provider == 'ollama' %}
+                    <span class="model-name">({{ ollama_model }})</span>
+                    {% endif %}
+                    <form action="/switch_llm" method="post" style="display: inline;">
+                        <button type="submit" class="btn btn-sm btn-light ml-2">Switch</button>
+                    </form>
+                </div>
+            </div>
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data" action="/upload">
+                    <div class="form-group">
+                        <label for="data_file"><strong>Data File (Required)</strong></label>
+                        <input type="file" class="form-control-file" id="data_file" name="data_file" accept=".csv,.xlsx,.xls" required>
+                        <small class="form-text text-muted">Supported formats: CSV, Excel (.xlsx, .xls)</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="xml_file"><strong>Previous Analysis XML (Optional)</strong></label>
+                        <input type="file" class="form-control-file" id="xml_file" name="xml_file"
+                               accept=".xml">
+                        <small class="form-text text-muted">
+                            Upload a previous analysis.xml file to apply custom validation rules and improve analysis iteratively.
+                        </small>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">Analyze Data</button>
+                </form>
+            </div>
+        </div>
+        
+        <div class="card mt-4">
+            <div class="card-header">
+                <h5>Custom Validation Rules</h5>
+            </div>
+            <div class="card-body">
+                <p>You can add custom validation rules to your analysis XML files to improve data quality scoring.</p>
+                <a href="/rules" class="btn btn-info" target="_blank">View Available Rules Documentation</a>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

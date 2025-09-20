@@ -1,0 +1,27 @@
+<?xml version='1.0' encoding='utf-8'?>
+<analysis guid="sample-guid-12345" analysis_time="2024-01-15 10:30:00" overall_score="75.0">
+  <dataset name="sample_data.csv">
+    <column name="id" completeness="1.0" uniqueness="1.0"/>
+    <column name="name" completeness="0.95" uniqueness="0.85"/>
+    <column name="email" completeness="0.90" uniqueness="0.95"/>
+    <column name="age" completeness="0.98" uniqueness="0.75"/>
+  </dataset>
+  <custom_rules>
+    <rule type="min_completeness" column="email">
+      <parameter name="threshold">0.95</parameter>
+      <parameter name="penalty">15</parameter>
+    </rule>
+    <rule type="min_uniqueness" column="id">
+      <parameter name="threshold">0.99</parameter>
+      <parameter name="penalty">20</parameter>
+    </rule>
+    <rule type="required_column" column="id">
+      <parameter name="penalty">25</parameter>
+    </rule>
+    <rule type="range_validation" column="age">
+      <parameter name="min_value">0</parameter>
+      <parameter name="max_value">120</parameter>
+      <parameter name="penalty">10</parameter>
+    </rule>
+  </custom_rules>
+</analysis>

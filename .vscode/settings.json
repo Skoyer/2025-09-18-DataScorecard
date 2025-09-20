@@ -1,0 +1,14 @@
+{
+  "python.defaultInterpreterPath": "C:/Users/larso/micromamba/envs/dsci/python.exe",
+  "terminal.integrated.profiles.windows": {
+    "Command Prompt (micromamba dsci)": {
+      "path": [
+        "${env:windir}\\System32\\cmd.exe"
+      ],
+      "args": ["/k", "C:\\Users\\larso\\micromamba\\condabin\\micromamba.bat", "activate", "dsci"],
+      "icon": "beaker"
+    }
+  },
+  "terminal.integrated.defaultProfile.windows": "Command Prompt (micromamba dsci)",
+  "python.terminal.activateEnvironment": true
+}
