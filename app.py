@@ -7,9 +7,15 @@ from models.data_ingest import DataIngestor
 from models.profiler import DataProfiler
 from controllers.analyzer import DataAnalyzer
 import yaml
+from dotenv import load_dotenv
+
+# Load environment variables from a .env file if present
+load_dotenv()
 
 app = Flask(__name__, template_folder="views/templates", static_folder="static")
-app.secret_key = 'your-secret-key-change-this'
+# Prefer FLASK_SECRET_KEY, then SECRET_KEY; fall back to a random key if none provided
+_app_secret = os.getenv('FLASK_SECRET_KEY') or os.getenv('SECRET_KEY') or os.urandom(24)
+app.secret_key = _app_secret
 app.config['UPLOAD_FOLDER'] = 'uploads'
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024
 
