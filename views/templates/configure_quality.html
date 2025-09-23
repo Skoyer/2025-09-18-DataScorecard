@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Configure Data Quality - Data Quality Scorecard</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <a class="navbar-brand" href="/">Data Quality Scorecard</a>
+        <div class="navbar-nav ml-auto">
+            <a class="nav-link" href="/llm_status">LLM Status</a>
+            <a class="nav-link" href="/rules">Rules</a>
+            <a class="nav-link" href="/configure_quality">Configure</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <h1 class="mt-5">Data Quality Configuration Wizard</h1>
+        <p class="lead">Configure your data quality scoring parameters for more accurate analysis.</p>
+
+        <form method="POST" id="qualityConfigForm">
+            <!-- Step 1: Critical Columns -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5>Step 1: Define Critical Columns</h5>
+                </div>
+                <div class="card-body">
+                    <p>Select columns that are essential for your business operations and must have high quality.</p>
+                    <div id="criticalColumnsContainer">
+                        <div class="input-group mb-2">
+                            <input type="text" class="form-control" name="critical_columns" placeholder="Enter column name (e.g., CustomerID)">
+                            <div class="input-group-append">
+                                <button type="button" class="btn btn-outline-secondary" onclick="addColumnInput('criticalColumnsContainer', 'critical_columns')">+</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 2: Unique Key Columns -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5>Step 2: Define Unique Key Columns</h5>
+                </div>
+                <div class="card-body">
+                    <p>Select columns that should contain unique values (IDs, keys, etc.).</p>
+                    <div id="uniqueColumnsContainer">
+                        <div class="input-group mb-2">
+                            <input type="text" class="form-control" name="unique_columns" placeholder="Enter unique column name (e.g., UserID)">
+                            <div class="input-group-append">
+                                <button type="button" class="btn btn-outline-secondary" onclick="addColumnInput('uniqueColumnsContainer', 'unique_columns')">+</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 3: Data Type Wizard -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5>Step 3: Data Type & Validation Rules</h5>
+                </div>
+                <div class="card-body">
+                    <p>Define data types and validation rules for your columns.</p>
+                    <div id="dataTypeRulesContainer">
+                        <div class="row mb-3">
+                            <div class="col-md-3">
+                                <input type="text" class="form-control" placeholder="Column Name">
+                            </div>
+                            <div class="col-md-2">
+                                <select class="form-control data-type-select">
+                                    <option value="string">String</option>
+                                    <option value="numeric">Numeric</option>
+                                    <option value="date">Date</option>
+                                    <option value="email">Email</option>
+                                    <option value="phone">Phone</option>
+                                    <option value="categorical">Categorical</option>
+                                </select>
+                            </div>
+                            <div class="col-md-5">
+                                <input type="text" class="form-control validation-rule" placeholder="Validation rule (auto-suggested based on type)">
+                            </div>
+                            <div class="col-md-2">
+                                <button type="button" class="btn btn-outline-secondary" onclick="addDataTypeRule()">+</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 4: Component Weights -->
+            <div class="card mb-4">
+                <div class="card-header">
+                    <h5>Step 4: Adjust Component Weights (Optional)</h5>
+                </div>
+                <div class="card-body">
+                    <p>Customize the importance of each quality component for your use case.</p>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <label>Metadata Completeness</label>
+                            <input type="range" class="form-control-range" min="0" max="50" value="15" id="metadataWeight">
+                            <span id="metadataWeightValue">15%</span>
+                        </div>
+                        <div class="col-md-6">
+                            <label>Uniqueness</label>
+                            <input type="range" class="form-control-range" min="0" max="50" value="15" id="uniquenessWeight">
+                            <span id="uniquenessWeightValue">15%</span>
+                        </div>
+                    </div>
+                    <div class="row mt-3">
+                        <div class="col-md-6">
+                            <label>Validity</label>
+                            <input type="range" class="form-control-range" min="0" max="50" value="20" id="validityWeight">
+                            <span id="validityWeightValue">20%</span>
+                        </div>
+                        <div class="col-md-6">
+                            <label>Completeness</label>
+                            <input type="range" class="form-control-range" min="0" max="50" value="15" id="completenessWeight">
+                            <span id="completenessWeightValue">15%</span>
+                        </div>
+                    </div>
+                    <div class="row mt-3">
+                        <div class="col-md-6">
+                            <label>Consistency</label>
+                            <input type="range" class="form-control-range" min="0" max="50" value="15" id="consistencyWeight">
+                            <span id="consistencyWeightValue">15%</span>
+                        </div>
+                        <div class="col-md-6">
+                            <label>Conformity</label>
+                            <input type="range" class="form-control-range" min="0" max="50" value="10" id="conformityWeight">
+                            <span id="conformityWeightValue">10%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="text-center">
+                <button type="submit" class="btn btn-primary btn-lg">Save Configuration & Continue</button>
+                <a href="/" class="btn btn-secondary btn-lg ml-2">Cancel</a>
+            </div>
+        </form>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.3.1.min.js"></script>
+    <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/js/bootstrap.min.js"></script>
+    <script>
+        function addColumnInput(containerId, inputName) {
+            const container = document.getElementById(containerId);
+            const newInput = document.createElement('div');
+            newInput.className = 'input-group mb-2';
+            newInput.innerHTML = `
+                <input type="text" class="form-control" name="${inputName}" placeholder="Enter column name">
+                <div class="input-group-append">
+                    <button type="button" class="btn btn-outline-danger" onclick="this.parentElement.parentElement.remove()">-</button>
+                </div>
+            `;
+            container.appendChild(newInput);
+        }
+
+        function addDataTypeRule() {
+            const container = document.getElementById('dataTypeRulesContainer');
+            const newRule = document.createElement('div');
+            newRule.className = 'row mb-3';
+            newRule.innerHTML = `
+                <div class="col-md-3">
+                    <input type="text" class="form-control" placeholder="Column Name">
+                </div>
+                <div class="col-md-2">
+                    <select class="form-control data-type-select">
+                        <option value="string">String</option>
+                        <option value="numeric">Numeric</option>
+                        <option value="date">Date</option>
+                        <option value="email">Email</option>
+                        <option value="phone">Phone</option>
+                        <option value="categorical">Categorical</option>
+                    </select>
+                </div>
+                <div class="col-md-5">
+                    <input type="text" class="form-control validation-rule" placeholder="Validation rule">
+                </div>
+                <div class="col-md-2">
+                    <button type="button" class="btn btn-outline-danger" onclick="this.parentElement.parentElement.remove()">-</button>
+                </div>
+            `;
+            container.appendChild(newRule);
+        }
+
+        // Auto-suggest validation rules based on data type
+        $(document).on('change', '.data-type-select', function() {
+            const dataType = $(this).val();
+            const ruleInput = $(this).closest('.row').find('.validation-rule');
+
+            const suggestions = {
+                'string': 'Length: 1-255 characters',
+                'numeric': 'Range: 0-999999',
+                'date': 'Format: YYYY-MM-DD',
+                'email': 'Pattern: valid email format',
+                'phone': 'Pattern: valid phone format',
+                'categorical': 'Domain: value1,value2,value3'
+            };
+
+            ruleInput.attr('placeholder', suggestions[dataType] || 'Enter validation rule');
+        });
+
+        // Update weight display values
+        $('input[type="range"]').on('input', function() {
+            const value = $(this).val();
+            const targetSpan = $(this).attr('id') + 'Value';
+            $('#' + targetSpan).text(value + '%');
+        });
+    </script>
+</body>
+</html>

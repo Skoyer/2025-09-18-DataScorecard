@@ -20,8 +20,8 @@ class DataIngestor:
     @staticmethod
     def get_basic_info(df):
         return {
-            'rows': len(df),
-            'columns': len(df.columns),
+            'total_rows': len(df),
+            'total_columns': len(df.columns),
             'column_names': list(df.columns),
             'dtypes': df.dtypes.to_dict(),
             'memory_usage': df.memory_usage(deep=True).sum()

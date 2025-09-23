@@ -33,6 +33,17 @@ class LLMClient:
         if self.config['provider'] == 'ollama' and ollama_model_override:
             self.config['ollama_model'] = ollama_model_override
 
+        # ✅ NEW: Expose provider and model as instance attributes
+        self.provider = self.config.get('provider', 'unknown')
+
+        # Determine the model based on provider
+        if self.provider == 'openai':
+            self.model = self.config.get('model', 'gpt-3.5-turbo')
+        elif self.provider == 'ollama':
+            self.model = self.config.get('ollama_model', 'llama3.1:8b')
+        else:
+            self.model = 'unknown'
+
         # Securely retrieve the API key
         self._load_api_key()
 
@@ -102,6 +113,8 @@ class LLMClient:
                 self.config['ollama_port'] = port
             if model is not None:
                 self.config['ollama_model'] = model
+                # ✅ NEW: Update instance attribute when model changes
+                self.model = model
 
         provider = self.config.get('provider')
 
@@ -139,7 +152,7 @@ class LLMClient:
         Returns True if successful, raises exception if failed.
         """
         provider = self.config.get('provider')
-        
+
         if provider == 'openai':
             return self._test_openai_connection()
         elif provider == 'ollama':
@@ -174,7 +187,7 @@ class LLMClient:
         Generate a response using the configured LLM provider.
         """
         provider = self.config.get('provider')
-        
+
         if provider == 'openai':
             return self._generate_openai_response(prompt, max_tokens)
         elif provider == 'ollama':

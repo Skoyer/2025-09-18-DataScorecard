@@ -11,3 +11,4 @@ outputs/
 
 # Other common ignores
 .DS_Store
+*.zip

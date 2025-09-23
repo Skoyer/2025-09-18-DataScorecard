@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Analyze XML - Data Quality Scorecard</title>
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/css/bootstrap.min.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <style>
+        .column-card {
+            border: 1px solid #dee2e6;
+            border-radius: 0.25rem;
+            margin-bottom: 1rem;
+        }
+        .critical { border-left: 4px solid #dc3545; }
+        .important { border-left: 4px solid #ffc107; }
+        .non-essential { border-left: 4px solid #28a745; }
+
+        .rule-tag {
+            display: inline-block;
+            padding: 0.25rem 0.5rem;
+            margin: 0.125rem;
+            background-color: #e9ecef;
+            border-radius: 0.25rem;
+            font-size: 0.875rem;
+        }
+
+        .draggable {
+            cursor: move;
+        }
+
+        .drop-zone {
+            min-height: 100px;
+            border: 2px dashed #dee2e6;
+            border-radius: 0.25rem;
+            padding: 1rem;
+            margin-bottom: 1rem;
+        }
+
+        .drop-zone.drag-over {
+            border-color: #007bff;
+            background-color: #f8f9fa;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark">
+        <a class="navbar-brand" href="/">Data Quality Scorecard</a>
+        <div class="navbar-nav ml-auto">
+            <a class="nav-link" href="/llm_status">LLM Status</a>
+            <a class="nav-link" href="/rules">Rules</a>
+            <a class="nav-link" href="/configure_quality">Configure</a>
+        </div>
+    </nav>
+
+    <div class="container-fluid">
+        <div class="row mt-4">
+            <div class="col-md-12">
+                <h1>XML Analysis: {{ analysis_data.dataset_name }}</h1>
+                <p class="lead">
+                    Analysis Date: {{ analysis_data.analysis_date }} | 
+                    Overall Score: <span class="badge badge-info">{{ analysis_data.overall_score }}</span>
+                </p>
+            </div>
+        </div>
+
+        <div class="row">
+            <!-- Column Categories -->
+            <div class="col-md-4">
+                <h3>Critical Columns</h3>
+                <div class="drop-zone critical-zone" data-category="critical">
+                    {% for col_name in recommendations.critical %}
+                        {% for col in analysis_data.columns %}
+                            {% if col.name == col_name %}
+                                <div class="column-card critical draggable" data-column="{{ col.name }}">
+                                    <div class="card-body p-2">
+                                        <h6 class="card-title">{{ col.name }}</h6>
+                                        <small>Completeness: {{ col.completeness }}% | Uniqueness: {{ col.uniqueness }}%</small>
+                                        <div class="mt-2">
+                                            {% for rule in col.rules %}
+                                                <span class="rule-tag">{{ rule.type }}</span>
+                                            {% endfor %}
+                                            <button class="btn btn-sm btn-outline-primary ml-2" onclick="showAddRuleModal('{{ col.name }}')">+ Rule</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <h3>Important Columns</h3>
+                <div class="drop-zone important-zone" data-category="important">
+                    {% for col_name in recommendations.important %}
+                        {% for col in analysis_data.columns %}
+                            {% if col.name == col_name %}
+                                <div class="column-card important draggable" data-column="{{ col.name }}">
+                                    <div class="card-body p-2">
+                                        <h6 class="card-title">{{ col.name }}</h6>
+                                        <small>Completeness: {{ col.completeness }}% | Uniqueness: {{ col.uniqueness }}%</small>
+                                        <div class="mt-2">
+                                            {% for rule in col.rules %}
+                                                <span class="rule-tag">{{ rule.type }}</span>
+                                            {% endfor %}
+                                            <button class="btn btn-sm btn-outline-primary ml-2" onclick="showAddRuleModal('{{ col.name }}')">+ Rule</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <h3>Non-Essential Columns</h3>
+                <div class="drop-zone non-essential-zone" data-category="non-essential">
+                    {% for col_name in recommendations.non_essential %}
+                        {% for col in analysis_data.columns %}
+                            {% if col.name == col_name %}
+                                <div class="column-card non-essential draggable" data-column="{{ col.name }}">
+                                    <div class="card-body p-2">
+                                        <h6 class="card-title">{{ col.name }}</h6>
+                                        <small>Completeness: {{ col.completeness }}% | Uniqueness: {{ col.uniqueness }}%</small>
+                                        <div class="mt-2">
+                                            {% for rule in col.rules %}
+                                                <span class="rule-tag">{{ rule.type }}</span>
+                                            {% endfor %}
+                                            <button class="btn btn-sm btn-outline-primary ml-2" onclick="showAddRuleModal('{{ col.name }}')">+ Rule</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+
+        <!-- Recommendations Panel -->
+        <div class="row mt-4">
+            <div class="col-md-12">
+                <div class="card">
+                    <div class="card-header">
+                        <h5>AI Recommendations</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row">
+                            {% for col_name, reasoning in recommendations.reasoning.items() %}
+                                <div class="col-md-4 mb-2">
+                                    <strong>{{ col_name }}:</strong> {{ reasoning[0] }}
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Rule Modal -->
+    <div class="modal fade" id="addRuleModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">Add Validation Rule</h5>
+                    <button type="button" class="close" data-dismiss="modal">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <form id="addRuleForm">
+                        <input type="hidden" id="ruleColumnName">
+                        <div class="form-group">
+                            <label>Rule Type</label>
+                            <select class="form-control" id="ruleType">
+                                <option value="pattern">Pattern Validation</option>
+                                <option value="domain">Domain Validation</option>
+                                <option value="range">Range Validation</option>
+                                <option value="custom">Custom Rule</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>Rule Details</label>
+                            <input type="text" class="form-control" id="ruleDetails" placeholder="Enter rule details">
+                        </div>
+                        <div class="form-group">
+                            <label>Penalty Points</label>
+                            <input type="number" class="form-control" id="rulePenalty" value="10" min="1" max="100">
+                        </div>
+                        <div id="recommendedRules">
+                            <h6>Recommended Rules:</h6>
+                            <div id="recommendationsList"></div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-primary" onclick="addRule()">Add Rule</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.3.1.min.js"></script>
+    <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/js/bootstrap.min.js"></script>
+    <script>
+        let currentColumn = '';
+
+        // Drag and drop functionality
+        $('.draggable').on('dragstart', function(e) {
+            e.originalEvent.dataTransfer.setData('text/plain', $(this).data('column'));
+        });
+
+        $('.drop-zone').on('dragover', function(e) {
+            e.preventDefault();
+            $(this).addClass('drag-over');
+        });
+
+        $('.drop-zone').on('dragleave', function(e) {
+            $(this).removeClass('drag-over');
+        });
+
+        $('.drop-zone').on('drop', function(e) {
+            e.preventDefault();
+            $(this).removeClass('drag-over');
+
+            const columnName = e.originalEvent.dataTransfer.getData('text/plain');
+            const newCategory = $(this).data('category');
+
+            // Move the column card to new category
+            const columnCard = $(`.draggable[data-column="${columnName}"]`);
+            columnCard.removeClass('critical important non-essential').addClass(newCategory);
+            $(this).append(columnCard);
+
+            // Update category in backend
+            updateColumnCategory(columnName, newCategory);
+        });
+
+        function showAddRuleModal(columnName) {
+            currentColumn = columnName;
+            $('#ruleColumnName').val(columnName);
+            $('#addRuleModal').modal('show');
+
+            // Get rule recommendations
+            getRuleRecommendations(columnName);
+        }
+
+        function getRuleRecommendations(columnName) {
+            // Mock sample values - in real implementation, get from data
+            const sampleValues = ['sample1', 'sample2', 'sample3'];
+
+            $.ajax({
+                url: '/api/recommend_rules',
+                method: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({
+                    column_name: columnName,
+                    column_type: 'string',
+                    sample_values: sampleValues
+                }),
+                success: function(response) {
+                    const recommendationsList = $('#recommendationsList');
+                    recommendationsList.empty();
+
+                    response.recommendations.forEach(function(rec) {
+                        const button = $(`<button type="button" class="btn btn-sm btn-outline-info mr-2 mb-2">${rec.name}</button>`);
+                        button.click(function() {
+                            $('#ruleType').val(rec.type);
+                            $('#ruleDetails').val(JSON.stringify(rec.rule));
+                        });
+                        recommendationsList.append(button);
+                    });
+                }
+            });
+        }
+
+        function addRule() {
+            const ruleData = {
+                type: $('#ruleType').val(),
+                description: $('#ruleDetails').val(),
+                penalty: parseInt($('#rulePenalty').val())
+            };
+
+            $.ajax({
+                url: '/api/add_rule',
+                method: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({
+                    xml_filename: '{{ analysis_data.dataset_name }}.xml',
+                    column_name: currentColumn,
+                    rule_data: ruleData
+                }),
+                success: function(response) {
+                    if (response.success) {
+                        $('#addRuleModal').modal('hide');
+                        location.reload(); // Refresh to show new rule
+                    } else {
+                        alert('Error adding rule: ' + response.error);
+                    }
+                }
+            });
+        }
+
+        function updateColumnCategory(columnName, category) {
+            const url = `/api/update_column_category/{{ dataset_name }}/{{ timestamp }}`;
+            $.ajax({
+                url: url,
+                method: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({
+                    column_name: columnName,
+                    category: category
+                }),
+                success: function(response) {
+                    if (!response.success) {
+                        alert('Error updating category: ' + response.error);
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
