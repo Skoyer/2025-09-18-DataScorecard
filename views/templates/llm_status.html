@@ -85,6 +85,9 @@
                             Switch to {{ 'OpenAI' if provider == 'ollama' else 'Ollama (FastAPI)' }}
                         </button>
                     </form>
+                    <form action="/reset_llm_config" method="post" style="display: inline;">
+                        <button type="submit" class="btn btn-secondary ml-2" title="Reset to config.yml defaults">Reset to Config</button>
+                    </form>
                 </div>
             </div>
         </div>

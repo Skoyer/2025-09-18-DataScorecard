@@ -9,9 +9,8 @@ import uuid
 from services.llm_client import LLMClient
 from flask import session
 import pytz
-
 class DataAnalyzer:
-    def __init__(self, llm_provider='openai', ollama_model=None):
+    def __init__(self, llm_provider=None, ollama_model=None):
         self.ingestor = DataIngestor()
         self.profiler = DataProfiler()
         self.llm_client = LLMClient(
@@ -26,31 +25,29 @@ class DataAnalyzer:
         basic_info = self.ingestor.get_basic_info(df)
         profile_results = self.profiler.profile_dataset(df)
 
-        # Parse custom rules from XML if provided
+        # Parse custom rules from XML if provided and extract configuration
         custom_rules = []
+        xml_config = {}
+        
         if xml_filepath:
             custom_rules = self.rules_manager.parse_rules_from_xml(xml_filepath)
+            xml_config = self._extract_config_from_xml(xml_filepath)
 
-        # Build user configuration from session or defaults
+        # ✅ FIX: Build user configuration from XML, session, or defaults
         try:
-            user_config = session.get('quality_config', {
-                'critical_columns': [],
-                'unique_columns': [],
-                'column_metadata': {},
-                'business_rules': {},
-                'consistency_rules': [],
-                'conformity_rules': {}
-            })
+            session_config = session.get('quality_config', {})
         except Exception:
-            # If session isn't available, fall back to defaults
-            user_config = {
-                'critical_columns': [],
-                'unique_columns': [],
-                'column_metadata': {},
-                'business_rules': {},
-                'consistency_rules': [],
-                'conformity_rules': {}
-            }
+            session_config = {}
+
+        # Merge XML config with session config (XML takes precedence)
+        user_config = {
+            'critical_columns': xml_config.get('critical_columns', session_config.get('critical_columns', [])),
+            'unique_columns': xml_config.get('unique_columns', session_config.get('unique_columns', [])),
+            'column_metadata': xml_config.get('column_metadata', session_config.get('column_metadata', {})),
+            'business_rules': xml_config.get('business_rules', session_config.get('business_rules', {})),
+            'consistency_rules': xml_config.get('consistency_rules', session_config.get('consistency_rules', [])),
+            'conformity_rules': xml_config.get('conformity_rules', session_config.get('conformity_rules', {}))
+        }
 
         # Calculate detailed scores using inverted framework
         scoring_results = self.scorer.calculate_inverted_score(df, user_config, custom_rules)
@@ -84,6 +81,10 @@ class DataAnalyzer:
         output_dir = os.path.join("outputs", dataset_name, timestamp)
         os.makedirs(output_dir, exist_ok=True)
 
+        # Configuration extraction moved to a class-level method to improve testability and reuse.
+        # Previously the _extract_config_from_xml helper was defined here as a nested function.
+        # It has been moved to its own method: def _extract_config_from_xml(self, xml_filepath)
+
         # Generate enhanced XML output
         xml_path = self._generate_enhanced_xml_output(
             profile_results, filename, guid, analysis_time, 
@@ -97,22 +98,103 @@ class DataAnalyzer:
         )
 
         scoring_path = self._generate_scoring_output(
-            scoring_results, filename, guid, analysis_time, 
+            scoring_results, filename, guid, analysis_time,
             overall_score, output_dir
         )
+
+        # Build a short summary for the UI (counts of critical/relevant/non-essential columns)
+        try:
+            critical_cols = self._identify_critical_columns(df, profile_results)
+            relevant_cols = self._identify_relevant_columns(df, profile_results)
+            critical_set = set(critical_cols.keys()) if isinstance(critical_cols, dict) else set(critical_cols)
+            relevant_set = set(relevant_cols.keys()) if isinstance(relevant_cols, dict) else set(relevant_cols)
+            total_columns = basic_info.get('total_columns', len(profile_results.get('columns', {})))
+            nonessential_count = total_columns - len(critical_set | relevant_set)
+            if nonessential_count < 0:
+                nonessential_count = 0
+            summary = {
+                'critical_count': len(critical_set),
+                'relevant_count': len(relevant_set),
+                'nonessential_count': nonessential_count
+            }
+        except Exception:
+            summary = {'critical_count': 0, 'relevant_count': 0, 'nonessential_count': 0}
 
         return {
             'guid': guid,
             'analysis_time': analysis_time,
             'overall_score': overall_score,
             'xml_file': xml_path,              # ✅ Changed from xml_path
-            'summary_file': summary_path,      # ✅ Changed from summary_path  
+            'summary_file': summary_path,      # ✅ Changed from summary_path
             'scoring_file': scoring_path,      # ✅ Changed from scoring_path
             'output_dir': output_dir,
             'basic_info': basic_info,
             'profile_results': profile_results,
-            'scoring_results': scoring_results
+            'scoring_results': scoring_results,
+            'summary': summary
         }
+
+    def _extract_config_from_xml(self, xml_filepath):
+        """Extract configuration from an XML file and return it as a dictionary.
+
+        This was previously defined as a nested helper inside analyze_dataset. It
+        has been moved to a class-level method so other methods/tests can call it.
+        """
+        config = {
+            'critical_columns': [],
+            'unique_columns': [],
+            'column_metadata': {},
+            'business_rules': {},
+            'consistency_rules': [],
+            'conformity_rules': {}
+        }
+
+        try:
+            tree = etree.parse(xml_filepath)
+            root = tree.getroot()
+
+            # Extract critical columns
+            critical_cols = root.xpath('.//critical_columns/column')
+            for col in critical_cols:
+                col_name = col.get('name')
+                if col_name:
+                    config['critical_columns'].append(col_name)
+
+            # Extract quality rules and convert to configuration
+            quality_rules = root.xpath('.//quality_rules/rule')
+            for rule in quality_rules:
+                rule_type = rule.get('type')
+                column = rule.get('column')
+                severity = rule.get('severity', 'warning')
+
+                if rule_type == 'uniqueness' and column:
+                    config['unique_columns'].append(column)
+                elif rule_type == 'business_rule' and column:
+                    condition = rule.find('condition')
+                    if condition is not None and condition.text:
+                        if column not in config['business_rules']:
+                            config['business_rules'][column] = []
+                        config['business_rules'][column].append({
+                            'condition': condition.text,
+                            'severity': severity
+                        })
+
+            # Extract column metadata
+            columns = root.xpath('.//dataset/column')
+            for col in columns:
+                col_name = col.get('name')
+                if col_name:
+                    config['column_metadata'][col_name] = {
+                        'completeness': float(col.get('completeness', 0)),
+                        'uniqueness': float(col.get('uniqueness', 0)),
+                        'data_type': col.get('data_type', 'unknown'),
+                        'category': col.get('category', 'unknown')
+                    }
+
+        except Exception as e:
+            print(f"Warning: Could not extract config from XML: {e}")
+
+        return config
 
     def _generate_enhanced_xml_output(self, profile_results, original_filename, guid, analysis_time,
                                     overall_score, output_dir, custom_rules=None, df=None, user_config=None):
@@ -162,14 +244,27 @@ class DataAnalyzer:
             relevant_section = etree.SubElement(dataset, "relevant_columns")
             for col_name, importance in relevant_columns.items():
                 col_elem = etree.SubElement(relevant_section, "column", name=col_name)
-                col_elem.set("importance", importance)
+                # ensure importance is stored as a string
+                col_elem.set("importance", str(importance))
 
         # Enhanced column analysis
         for colname, col in profile_results['columns'].items():
             c = etree.SubElement(dataset, "column", name=colname)
-            c.set("completeness", str(col['completeness']))
-            c.set("uniqueness", str(col['uniqueness']))
-            c.set("data_type", str(col.get('data_type', {})))
+
+            # Safely get completeness/uniqueness with defaults
+            completeness = col.get('completeness', 0)
+            uniqueness = col.get('uniqueness', 0)
+            c.set("completeness", str(completeness))
+            c.set("uniqueness", str(uniqueness))
+
+            # Normalize data_type: if it's a dict try common keys, otherwise use string form
+            dt = col.get('data_type', 'unknown')
+            if isinstance(dt, dict):
+                dt_val = dt.get('type') or dt.get('name') or str(dt)
+            else:
+                dt_val = str(dt)
+            c.set("data_type", dt_val)
+
             c.set("category", col.get('category', 'unknown'))
 
             # Add quality assessment

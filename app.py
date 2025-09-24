@@ -50,6 +50,15 @@ def get_default_ollama_model():
     except FileNotFoundError:
         return 'llama3.1:8b'
 
+def get_default_ollama_model():
+    """Read the default Ollama model from the config file."""
+    try:
+        with open('config.yml', 'r') as f:
+            config = yaml.safe_load(f)
+            return config.get('llm_config', {}).get('ollama_model', 'llama3.1:8b')
+    except FileNotFoundError:
+        return 'llama3.1:8b'
+
 def set_llm_provider(provider):
     """Set the LLM provider in the session."""
     session['llm_provider'] = provider
@@ -75,6 +84,29 @@ def inject_llm_provider():
 @app.route('/')
 def home():
     return render_template('upload.html')
+
+@app.route('/health')
+def health():
+    """Simple health check endpoint.
+    Returns JSON with overall status and any basic startup errors found.
+    """
+    try:
+        ok = True
+        errors = []
+
+        # Basic filesystem checks used by the app
+        upload_folder = app.config.get('UPLOAD_FOLDER', 'uploads')
+        if not os.path.isdir(upload_folder):
+            errors.append(f'upload_folder_missing: {upload_folder}')
+            ok = False
+        if not os.path.isdir('outputs'):
+            errors.append('outputs_folder_missing: outputs')
+            ok = False
+
+        status = 'ok' if ok else 'fail'
+        return jsonify({'status': status, 'errors': errors}), (200 if ok else 500)
+    except Exception as e:
+        return jsonify({'status': 'fail', 'errors': [str(e)]}), 500
 
 @app.route('/upload', methods=['POST'])
 def upload_file():
@@ -113,9 +145,61 @@ def upload_file():
             )
             results = analyzer.analyze_dataset(data_filepath, data_filename, xml_filepath)
 
-            # Extract dataset_name and timestamp for url_for
-            results['dataset_name'] = os.path.basename(os.path.dirname(results['output_dir']))
-            results['timestamp'] = os.path.basename(results['output_dir'])
+            # Ensure results is a dict
+            if not isinstance(results, dict):
+                # Make a minimal dict so template rendering won't fail
+                results = {
+                    'overall_score': 'N/A',
+                    'xml_file': None,
+                    'output_dir': '',
+                    'profile_results': {},
+                    'basic_info': {}
+                }
+
+            # Extract dataset_name and timestamp for url_for (defensive accessors)
+            results['dataset_name'] = os.path.basename(os.path.dirname(results.get('output_dir', '')))
+            results['timestamp'] = os.path.basename(results.get('output_dir', ''))
+
+            # Ensure a UI-friendly summary is present (fallback if analyzer didn't include it)
+            if 'summary' not in results or not isinstance(results.get('summary'), dict):
+                try:
+                    profile_results = results.get('profile_results', {})
+                    basic_info = results.get('basic_info', {})
+                    cols = profile_results.get('columns', {}) if isinstance(profile_results, dict) else {}
+
+                    critical_set = set()
+                    relevant_set = set()
+                    for col_name, col_info in cols.items():
+                        name_l = col_name.lower()
+                        uniq = float(col_info.get('uniqueness', 0))
+                        comp = float(col_info.get('completeness', 0))
+                        category = col_info.get('category', '').lower() if col_info.get('category') else ''
+
+                        if 'id' in name_l or name_l.endswith('_id'):
+                            critical_set.add(col_name)
+                        elif uniq > 0.95:
+                            critical_set.add(col_name)
+                        elif comp < 0.8:
+                            critical_set.add(col_name)
+
+                        if category == 'numeric' and comp > 0.9:
+                            relevant_set.add(col_name)
+                        elif 'date' in name_l or 'time' in name_l:
+                            relevant_set.add(col_name)
+                        elif category == 'categorical' and 0.1 < uniq < 0.8:
+                            relevant_set.add(col_name)
+
+                    total_columns = basic_info.get('total_columns', len(cols))
+                    nonessential_count = total_columns - len(critical_set | relevant_set)
+                    if nonessential_count < 0:
+                        nonessential_count = 0
+                    results['summary'] = {
+                        'critical_count': len(critical_set),
+                        'relevant_count': len(relevant_set),
+                        'nonessential_count': nonessential_count
+                    }
+                except Exception:
+                    results['summary'] = {'critical_count': 0, 'relevant_count': 0, 'nonessential_count': 0}
 
             flash(f'Successfully analyzed {data_filename}')
             return render_template('report.html', filename=data_filename,
@@ -128,9 +212,9 @@ def upload_file():
         flash('Invalid data file type. Please upload CSV or Excel files only.')
         return redirect(url_for('home'))
 
-@app.route('/download/<path:output_dir>/<filename>')
-def download_file(output_dir, filename):
-    path = os.path.join(output_dir, filename)
+@app.route('/download/<dataset_name>/<timestamp>/<filename>')
+def download_file(dataset_name, timestamp, filename):
+    path = os.path.join('outputs', dataset_name, timestamp, filename)
     return send_file(path, as_attachment=True)
 
 @app.route('/rules')
@@ -218,6 +302,21 @@ def switch_ollama_model():
         flash('No model selected', 'error')
     return redirect(url_for('llm_status'))
 
+@app.route('/reset_llm_config', methods=['POST'])
+def reset_llm_config():
+    """Reset LLM configuration to use config file defaults."""
+    # Clear session overrides
+    session.pop('llm_provider', None)
+    session.pop('ollama_model', None)
+
+    # Get the current config file values
+    config_provider = get_default_llm_provider()
+    config_model = get_default_ollama_model()
+
+    flash(f'Reset to config file defaults: {config_provider.upper()}' +
+          (f' ({config_model})' if config_provider == 'ollama' else ''))
+    return redirect(request.referrer or url_for('home'))
+
 @app.route('/configure_quality', methods=['GET', 'POST'])
 def configure_quality():
     """Configuration wizard for data quality scoring"""
@@ -225,10 +324,40 @@ def configure_quality():
         return render_template('configure_quality.html')
 
     # Handle configuration form submission
+    # Capture basic lists
+    critical_columns = request.form.getlist('critical_columns')
+    unique_columns = request.form.getlist('unique_columns')
+
+    # Capture per-column metadata arrays
+    meta_col_names = request.form.getlist('metadata_column_name[]')
+    meta_data_types = request.form.getlist('metadata_data_type[]')
+    meta_rules = request.form.getlist('metadata_validation_rule[]')
+
+    # Build column_metadata from parallel arrays
+    column_metadata = {}
+    for idx, col in enumerate(meta_col_names):
+        col = col.strip()
+        if not col:
+            continue
+        data_type = meta_data_types[idx] if idx < len(meta_data_types) else ''
+        rule_text = meta_rules[idx] if idx < len(meta_rules) else ''
+        # Attempt to parse rule_text if it's JSON-like, else store as string under 'domain_rules'
+        try:
+            import json as _json
+            parsed = _json.loads(rule_text) if rule_text else None
+        except Exception:
+            parsed = None
+        column_metadata[col] = {
+            'datatype': data_type,
+            'domain_rules': parsed or rule_text,
+            # Placeholder for future fields surfaced in UI
+            'business_definition': ''
+        }
+
     config_data = {
-        'critical_columns': request.form.getlist('critical_columns'),
-        'unique_columns': request.form.getlist('unique_columns'),
-        'column_metadata': {},
+        'critical_columns': [c for c in critical_columns if c.strip()],
+        'unique_columns': [c for c in unique_columns if c.strip()],
+        'column_metadata': column_metadata,
         'business_rules': {},
         'consistency_rules': [],
         'conformity_rules': {}
@@ -261,33 +390,34 @@ def analyze_xml(dataset_name, timestamp):
             'columns': []
         }
 
-        # Parse column information
-        for col_elem in root.xpath('.//column'):
-            col_data = {
-                'name': col_elem.get('name'),
-                'completeness': col_elem.get('completeness', '0'),
-                'uniqueness': col_elem.get('uniqueness', '0'),
-                'data_type': col_elem.get('data_type', 'unknown'),
-                'category': col_elem.get('category', 'unknown'),
-                'rules': []
-            }
-
-            # Extract existing rules
-            for rule_elem in col_elem.xpath('.//rule'):
-                rule_data = {
-                    'type': rule_elem.get('type'),
-                    'description': rule_elem.text or '',
-                    'penalty': rule_elem.get('penalty', '0')
+        # Parse column information - avoid duplicates by using a dict
+        columns_dict = {}
+        for col_elem in root.xpath('.//column[@name]'):
+            col_name = col_elem.get('name')
+            if col_name not in columns_dict:
+                col_data = {
+                    'name': col_name,
+                    'completeness': col_elem.get('completeness', '0'),
+                    'uniqueness': col_elem.get('uniqueness', '0'),
+                    'data_type': col_elem.get('data_type', 'unknown'),
+                    'category': col_elem.get('category', 'unknown'),
+                    'rules': []
                 }
-                col_data['rules'].append(rule_data)
 
-            analysis_data['columns'].append(col_data)
+                # Extract existing rules
+                for rule_elem in col_elem.xpath('.//rule'):
+                    rule_data = {
+                        'type': rule_elem.get('type'),
+                        'description': rule_elem.text or '',
+                        'penalty': rule_elem.get('penalty', '0')
+                    }
+                    col_data['rules'].append(rule_data)
 
-        # Initialize recommender for suggestions
-        recommender = DataQualityRecommender()
+                columns_dict[col_name] = col_data
 
-        # Mock DataFrame for recommendations (in real implementation, load original data)
-        # For now, we'll use the XML data to make basic recommendations
+        analysis_data['columns'] = list(columns_dict.values())
+
+        # Parse existing categorization from XML instead of creating our own
         recommendations = {
             'critical': [],
             'important': [],
@@ -295,22 +425,36 @@ def analyze_xml(dataset_name, timestamp):
             'reasoning': {}
         }
 
-        for col in analysis_data['columns']:
-            completeness = float(col['completeness'])
-            uniqueness = float(col['uniqueness'])
+        # Extract critical columns from XML
+        for critical_elem in root.xpath('.//critical_columns/column'):
+            col_name = critical_elem.get('name')
+            reason = critical_elem.get('reason', 'Critical column')
+            if col_name and col_name not in recommendations['critical']:
+                recommendations['critical'].append(col_name)
+                recommendations['reasoning'][col_name] = [reason]
 
-            if uniqueness > 0.95:
-                recommendations['critical'].append(col['name'])
-                recommendations['reasoning'][col['name']] = ['High uniqueness suggests key column']
-            elif completeness > 0.9 and uniqueness > 0.1:
-                recommendations['important'].append(col['name'])
-                recommendations['reasoning'][col['name']] = ['High completeness with good diversity']
-            elif completeness < 0.5:
-                recommendations['non_essential'].append(col['name'])
-                recommendations['reasoning'][col['name']] = ['Low completeness suggests optional field']
-            else:
-                recommendations['important'].append(col['name'])
-                recommendations['reasoning'][col['name']] = ['Standard business field']
+        # Extract relevant/important columns from XML
+        for relevant_elem in root.xpath('.//relevant_columns/column'):
+            col_name = relevant_elem.get('name')
+            importance = relevant_elem.get('importance', 'Important column')
+            if col_name and col_name not in recommendations['important']:
+                recommendations['important'].append(col_name)
+                recommendations['reasoning'][col_name] = [importance]
+
+        # For columns not explicitly categorized, use fallback logic
+        categorized_columns = set(recommendations['critical'] + recommendations['important'])
+        for col in analysis_data['columns']:
+            col_name = col['name']
+            if col_name not in categorized_columns:
+                completeness = float(col.get('completeness', 0))
+                uniqueness = float(col.get('uniqueness', 0))
+
+                if completeness < 0.5:
+                    recommendations['non_essential'].append(col_name)
+                    recommendations['reasoning'][col_name] = ['Low completeness suggests optional field']
+                else:
+                    recommendations['important'].append(col_name)
+                    recommendations['reasoning'][col_name] = ['Standard business field']
 
         return render_template('analyze_xml.html',
                              analysis_data=analysis_data,

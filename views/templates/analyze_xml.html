@@ -90,12 +90,97 @@
             </div>
 
             <div class="col-md-4">
+                <h3>Critical Columns</h3>
+                <div class="drop-zone critical-zone" data-category="critical">
+                    {% for col_name in recommendations.critical %}
+                        {% for col in analysis_data.columns %}
+                            {% if col.name == col_name %}
+                                <div class="column-card critical draggable" draggable="true" data-column="{{ col.name }}">
+                                    <div class="card-body p-2">
+                                        <h6 class="card-title">{{ col.name }}</h6>
+                                        <small>Completeness: {{ col.completeness }}% | Uniqueness: {{ col.uniqueness }}%</small>
+                                        <div class="mt-2">
+                                            {% for rule in col.rules %}
+                                                <span class="rule-tag">{{ rule.type }}</span>
+                                            {% endfor %}
+                                            <button class="btn btn-sm btn-outline-primary ml-2" onclick="showAddRuleModal('{{ col.name }}')">+ Rule</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <h3>Relevant Columns</h3>
+                <div class="drop-zone important-zone" data-category="important">
+                    {% for col_name in recommendations.important %}
+                        {% for col in analysis_data.columns %}
+                            {% if col.name == col_name %}
+                                <div class="column-card important draggable" draggable="true" data-column="{{ col.name }}">
+                                    <div class="card-body p-2">
+                                        <h6 class="card-title">{{ col.name }}</h6>
+                                        <small>Completeness: {{ col.completeness }}% | Uniqueness: {{ col.uniqueness }}%</small>
+                                        <div class="mt-2">
+                                            {% for rule in col.rules %}
+                                                <span class="rule-tag">{{ rule.type }}</span>
+                                            {% endfor %}
+                                            <button class="btn btn-sm btn-outline-primary ml-2" onclick="showAddRuleModal('{{ col.name }}')">+ Rule</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    {% endfor %}
+                </div>
+            </div>
+                                        <small>Completeness: {{ col.completeness }}% | Uniqueness: {{ col.uniqueness }}%</small>
+                                        <div class="mt-2">
+                                            {% for rule in col.rules %}
+                                                <span class="rule-tag">{{ rule.type }}</span>
+                                            {% endfor %}
+                                            <button class="btn btn-sm btn-outline-primary ml-2" onclick="showAddRuleModal('{{ col.name }}')">+ Rule</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="col-md-4">
                 <h3>Important Columns</h3>
                 <div class="drop-zone important-zone" data-category="important">
                     {% for col_name in recommendations.important %}
                         {% for col in analysis_data.columns %}
                             {% if col.name == col_name %}
-                                <div class="column-card important draggable" data-column="{{ col.name }}">
+                                <div class="column-card important draggable" draggable="true" data-column="{{ col.name }}">
+                                    <div class="card-body p-2">
+                                        <h6 class="card-title">{{ col.name }}</h6>
+                                        <small>Completeness: {{ col.completeness }}% | Uniqueness: {{ col.uniqueness }}%</small>
+                                        <div class="mt-2">
+                                            {% for rule in col.rules %}
+                                                <span class="rule-tag">{{ rule.type }}</span>
+                                            {% endfor %}
+                                            <button class="btn btn-sm btn-outline-primary ml-2" onclick="showAddRuleModal('{{ col.name }}')">+ Rule</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endif %}
+                        {% endfor %}
+                    {% endfor %}
+                </div>
+
+            <div class="col-md-4">
+                <h3>Non-Essential Columns</h3>
+                <div class="drop-zone non-essential-zone" data-category="non-essential">
+                    {% for col_name in recommendations.non_essential %}
+                        {% for col in analysis_data.columns %}
+                            {% if col.name == col_name %}
+                                <div class="column-card non-essential draggable" draggable="true" data-column="{{ col.name }}">
                                     <div class="card-body p-2">
                                         <h6 class="card-title">{{ col.name }}</h6>
                                         <small>Completeness: {{ col.completeness }}% | Uniqueness: {{ col.uniqueness }}%</small>

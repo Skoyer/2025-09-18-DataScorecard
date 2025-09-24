@@ -38,39 +38,33 @@
                     </div>
                 {% else %}
                     <p class="card-text">
-                        Critical Issues: {{ results.summary.critical_count }}<br>
-                        Relevant Issues: {{ results.summary.relevant_count }}<br>
-                        Non-Essential Issues: {{ results.summary.nonessential_count }}
+                        Critical Issues: {{ results['summary']['critical_count'] }}<br>
+                        Relevant Issues: {{ results['summary']['relevant_count'] }}<br>
+                        Non-Essential Issues: {{ results['summary']['nonessential_count'] }}
                     </p>
                 {% endif %}
 
                 <div class="btn-group" role="group">
-                    <a href="{{ url_for('download_file', output_dir=results.output_dir, filename=results.xml_file) }}"
-                    class="btn btn-primary">Download XML Report</a>
-                    <a href="{{ url_for('download_file', output_dir=results.output_dir, filename='summary.txt') }}"
-                    class="btn btn-success">Download Summary</a>
-                    <a href="{{ url_for('download_file', output_dir=results.output_dir, filename='scoring.txt') }}"
-                    class="btn btn-info">Download Scoring Details</a>
+                    <a href="{{ url_for('download_file', dataset_name=results.dataset_name, timestamp=results.timestamp, filename='analysis.xml') }}"
+                       class="btn btn-primary">Download XML Report</a>
+                    <a href="{{ url_for('download_file', dataset_name=results.dataset_name, timestamp=results.timestamp, filename='summary.txt') }}"
+                       class="btn btn-success">Download Summary</a>
+                    <a href="{{ url_for('download_file', dataset_name=results.dataset_name, timestamp=results.timestamp, filename='scoring.txt') }}"
+                       class="btn btn-info">Download Scoring Details</a>
                     <a href="{{ url_for('analyze_xml', dataset_name=results.dataset_name, timestamp=results.timestamp) }}"
-                    class="btn btn-warning">🔧 Refine Quality Rules</a>
-                    </div>
+                       class="btn btn-warning">🔧 Refine Quality Rules</a>
                 </div>
             </div>
+        </div>
 
         <div class="card mt-4">
             <div class="card-header">
                 <h5>Next Steps</h5>
             </div>
             <div class="card-body">
-                <div class="mt-4">
+                <div class="mb-3">
                     <a href="{{ url_for('analyze_xml', dataset_name=results.dataset_name, timestamp=results.timestamp) }}" class="text-blue-500 hover:underline">View analysis file</a>
                 </div>
-       
-        <div class="card mt-4">
-            <div class="card-header">
-                <h5>Next Steps</h5>
-            </div>
-            <div class="card-body">
                 <p>To improve your data quality iteratively:</p>
                 <ol>
                     <li><strong>Use the Interactive Refinement Interface:</strong> Click the "🔧 Refine Quality Rules" button above to access the interactive rule builder</li>
@@ -79,13 +73,11 @@
                     <li>Compare the new scores with previous analysis</li>
                 </ol>
             </div>
-            </div>
         </div>
-        
+
         <div class="mt-4">
             <a href="/" class="btn btn-success">Analyze Another File</a>
         </div>
-    </div>
 
     <div class="llm-indicator {{ llm_provider }}">
         LLM Provider: <strong>{{ llm_provider.upper() }}</strong>

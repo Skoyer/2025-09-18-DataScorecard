@@ -67,10 +67,10 @@
                     <div id="dataTypeRulesContainer">
                         <div class="row mb-3">
                             <div class="col-md-3">
-                                <input type="text" class="form-control" placeholder="Column Name">
+                                <input type="text" class="form-control" name="metadata_column_name[]" placeholder="Column Name">
                             </div>
                             <div class="col-md-2">
-                                <select class="form-control data-type-select">
+                                <select class="form-control data-type-select" name="metadata_data_type[]">
                                     <option value="string">String</option>
                                     <option value="numeric">Numeric</option>
                                     <option value="date">Date</option>
@@ -80,7 +80,7 @@
                                 </select>
                             </div>
                             <div class="col-md-5">
-                                <input type="text" class="form-control validation-rule" placeholder="Validation rule (auto-suggested based on type)">
+                                <input type="text" class="form-control validation-rule" name="metadata_validation_rule[]" placeholder="Validation rule (auto-suggested based on type)">
                             </div>
                             <div class="col-md-2">
                                 <button type="button" class="btn btn-outline-secondary" onclick="addDataTypeRule()">+</button>
@@ -165,10 +165,10 @@
             newRule.className = 'row mb-3';
             newRule.innerHTML = `
                 <div class="col-md-3">
-                    <input type="text" class="form-control" placeholder="Column Name">
+                    <input type="text" class="form-control" name="metadata_column_name[]" placeholder="Column Name">
                 </div>
                 <div class="col-md-2">
-                    <select class="form-control data-type-select">
+                    <select class="form-control data-type-select" name="metadata_data_type[]">
                         <option value="string">String</option>
                         <option value="numeric">Numeric</option>
                         <option value="date">Date</option>
@@ -178,7 +178,78 @@
                     </select>
                 </div>
                 <div class="col-md-5">
-                    <input type="text" class="form-control validation-rule" placeholder="Validation rule">
+                    <input type="text" class="form-control validation-rule" name="metadata_validation_rule[]" placeholder="Validation rule">
+                </div>
+                <div class="col-md-2">
+                    <button type="button" class="btn btn-outline-danger" onclick="this.parentElement.parentElement.remove()">-</button>
+                </div>
+            `;
+            container.appendChild(newRule);
+        }
+
+        // Auto-suggest validation rules based on data type
+        $(document).on('change', '.data-type-select', function() {
+            const dataType = $(this).val();
+            const ruleInput = $(this).closest('.row').find('.validation-rule');
+
+            const suggestions = {
+                'string': 'Length: 1-255 characters',
+                'numeric': 'Range: 0-999999',
+                'date': 'Format: YYYY-MM-DD',
+                'email': 'Pattern: valid email format',
+                'phone': 'Pattern: valid phone format',
+                'categorical': 'Domain: value1,value2,value3'
+            };
+
+            ruleInput.attr('placeholder', suggestions[dataType] || 'Enter validation rule');
+        });
+
+        // Update weight display values
+        $('input[type="range"]').on('input', function() {
+            const value = $(this).val();
+            const targetSpan = $(this).attr('id') + 'Value';
+            $('#' + targetSpan).text(value + '%');
+        });
+    </script>
+</body>
+</html>
+
+    <script src="https://code.jquery.com/jquery-3.3.1.min.js"></script>
+    <script src="https://stackpath.bootstrapcdn.com/bootstrap/4.3.1/js/bootstrap.min.js"></script>
+    <script>
+        function addColumnInput(containerId, inputName) {
+            const container = document.getElementById(containerId);
+            const newInput = document.createElement('div');
+            newInput.className = 'input-group mb-2';
+            newInput.innerHTML = `
+                <input type="text" class="form-control" name="${inputName}" placeholder="Enter column name">
+                <div class="input-group-append">
+                    <button type="button" class="btn btn-outline-danger" onclick="this.parentElement.parentElement.remove()">-</button>
+                </div>
+            `;
+            container.appendChild(newInput);
+        }
+
+        function addDataTypeRule() {
+            const container = document.getElementById('dataTypeRulesContainer');
+            const newRule = document.createElement('div');
+            newRule.className = 'row mb-3';
+            newRule.innerHTML = `
+                <div class="col-md-3">
+                    <input type="text" class="form-control" name="metadata_column_name[]" placeholder="Column Name">
+                </div>
+                <div class="col-md-2">
+                    <select class="form-control data-type-select" name="metadata_data_type[]">
+                        <option value="string">String</option>
+                        <option value="numeric">Numeric</option>
+                        <option value="date">Date</option>
+                        <option value="email">Email</option>
+                        <option value="phone">Phone</option>
+                        <option value="categorical">Categorical</option>
+                    </select>
+                </div>
+                <div class="col-md-5">
+                    <input type="text" class="form-control validation-rule" name="metadata_validation_rule[]" placeholder="Validation rule">
                 </div>
                 <div class="col-md-2">
                     <button type="button" class="btn btn-outline-danger" onclick="this.parentElement.parentElement.remove()">-</button>
